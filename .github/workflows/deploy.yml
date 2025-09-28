@@ -1,0 +1,79 @@
+# .github/workflows/deploy.yml
+name: Deploy Meeting Minutes App
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+    # 1. GET THE CODE
+    - name: Get code from GitHub
+      uses: actions/checkout@v4
+
+    # 2. VALIDATE PYTHON CODE (before building Docker image)
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.12'
+        
+    - name: Quick Python validation
+      run: |
+        cd meeting_minutes_agent/app
+        pip install -r requirements.txt
+        python -c "import app; print('App code is valid')"
+
+    # 3. SET UP AWS ACCESS
+    - name: Configure AWS credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: us-east-1
+
+    # 4. PREPARE CDK (Infrastructure as Code)
+    - name: Set up Node.js for CDK
+      uses: actions/setup-node@v4
+      with:
+        node-version: '18'
+
+    - name: Install CDK dependencies
+      run: |
+        cd meeting_minutes_agent/infrastructure
+        npm install
+
+    # 5. BOOTSTRAP CDK (Automatic - runs every time but safe)
+    - name: Bootstrap CDK
+      run: |
+        cd meeting_minutes_agent/infrastructure
+        npx cdk bootstrap --require-approval never
+
+    # 6. DEPLOY EVERYTHING
+    - name: Deploy with CDK
+      run: |
+        cd meeting_minutes_agent/infrastructure
+        npx cdk deploy --require-approval never
+
+    # 7. SHOW DEPLOYMENT OUTPUTS
+    - name: Show CloudFormation outputs
+      run: |
+        echo "=== DEPLOYMENT OUTPUTS ==="
+        aws cloudformation describe-stacks \
+          --stack-name MeetingMinutesFargateStack \
+          --query 'Stacks[0].Outputs[*].[OutputKey,OutputValue]' \
+          --output table
+
+    # 8. TEST THE DEPLOYED SERVICE
+    - name: Test deployment
+      run: |
+        sleep 60
+        
+        ALB_URL=$(aws cloudformation describe-stacks \
+          --stack-name MeetingMinutesFargateStack \
+          --query 'Stacks[0].Outputs[?OutputKey==`LoadBalancerDNS`].OutputValue' \
+          --output text)
+        
+        curl -f "http://$ALB_URL/health"
+        echo "✅ Deployed successfully to: http://$ALB_URL"

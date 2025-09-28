@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyc
+
+# Virtual Environment
+.venv/
+venv/
+
+# AWS CDK
+cdk.out/
+cdk.context.json
+
+# Node modules
+node_modules/
+
+# IDE
+.vscode/
+
+# OS
+.DS_Store
+
+# Environment variables
+.env
+
+# Meeting outputs (generated files)
+meeting_minutes_agent/app/outputs/
+meeting_minutes_agent/outputs/
+outputs/
+*.mp3
+*.pdf
+*.wav
+*.m4a
+
+# Test files
+test_*.py
+load_test.py
+
+# Personal commands and URLs
+commands.txt
+
+# Deployment scripts and validation
+deploy.sh
+validate_setup.py
+
+# Images and lock files
+*.png
+package-lock.json
